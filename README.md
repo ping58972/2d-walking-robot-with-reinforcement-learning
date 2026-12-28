@@ -4,6 +4,43 @@ I designed and evaluated the observations, reward, and neural networks for a tor
 
 [![A MuJoCo replay of the learned planar walking gait](media/preview.gif)](media/learned-walk.mp4)
 
+## Run the standalone demo
+
+The runnable project uses the standard Gymnasium Walker2d-v5 environment in MuJoCo and a CPU PyTorch PPO trainer. It supports a balanced reward, a forward-speed-only baseline, a torso-pitch ablation, and configurable network width. The supplied checkpoint was trained for this standalone environment. The historical benchmark farther down describes the earlier gait experiments.
+
+From the repository root, create and activate a Python virtual environment, then install the dependencies.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Evaluate the included checkpoint on 10 fresh reset seeds.
+
+```bash
+python walker.py evaluate --checkpoint checkpoints/walker.pt
+```
+
+The checkpoint completed **10 of 10** eight-second episodes on evaluation seeds 29000–29009. Mean speed was **2.37 m/s**, with **18.93 m** traveled per episode. It was selected at 1,382,400 interactions by validation return during a 1.8-million-interaction run. [Evaluation log](checkpoints/walker-evaluation.csv) · [Training log](checkpoints/walker-training.csv)
+
+Train your own policy and plot the training log. The trainer writes the best validation checkpoint, the final checkpoint, and per-update metrics. The `--output` argument keeps experimental runs separate.
+
+```bash
+python walker.py train --steps 1800000 --workers 12 --horizon 192 --seed 17 \
+  --eval-every 25 --output runs/reproduction
+python plot_training.py runs/reproduction/training.csv --output runs/reproduction/training.png
+python walker.py evaluate --checkpoint runs/reproduction/best.pt --output runs/reproduction/evaluation.csv
+
+python walker.py train --steps 1200000 --seed 7 --no-pitch --output runs/no-pitch
+python walker.py train --steps 1200000 --seed 7 --hidden 128 --output runs/wide
+python walker.py train --steps 400000 --seed 7 --reward forward --output runs/forward-only
+```
+
+For a short pipeline check, use `python walker.py train --steps 2048 --workers 4 --output runs/smoke`. Add `--render` to an evaluation command for an interactive MuJoCo viewer. On macOS run the viewer command with `mjpython` in the activated environment.
+
+The [Walker CLI](walker.py) configures the environment and checkpoints. [PPO](ppo.py) implements the squashed Gaussian policy, GAE and clipped policy updates. [The plotting script](plot_training.py) reads the generated CSV.
+
 ## What I built
 
 - Designed a 17-value observation that tracks torso posture, joint configuration, and generalized velocities. Omitting absolute forward position makes the policy input independent of where the walker starts along the track.
